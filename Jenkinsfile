@@ -85,9 +85,11 @@ pipeline {
         stage('Despliegue en producción') {
             when { expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' } }
             steps {
-                // .env real desde credencial (git no lo tiene)
+                // .env real desde credencial (git no lo tiene). rm -f primero: la
+                // credencial Secret file se materializa con modo 400 y cp copia esos
+                // permisos; sin el rm, la corrida siguiente no puede sobrescribirlo.
                 withCredentials([file(credentialsId: 'env-produccion', variable: 'ENV_FILE')]) {
-                    sh 'cp "$ENV_FILE" .env'
+                    sh 'rm -f .env && cp "$ENV_FILE" .env'
                 }
                 // -p ituaccesorio_prod: volúmenes separados del desarrollo, los datos persisten
                 sh 'docker compose -f docker-compose.prod.yml -p ituaccesorio_prod up -d --build'
