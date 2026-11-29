@@ -82,7 +82,7 @@
            condicion="solo en la rama main">
       <preparacion>el .env real se copia desde la credencial Jenkins env-produccion (no vive en git)</preparacion>
       <accion>docker compose -f docker-compose.prod.yml -p ituaccesorio_prod up -d --build</accion>
-      <salud>curl http://127.0.0.1:5010/login con 60 s de tolerancia</salud>
+      <salud>HTTP check de http://127.0.0.1:5010/login con 60 s de tolerancia, dentro de un contenedor --network host (el 127.0.0.1 del contenedor Jenkins no es el del host)</salud>
       <datos>volumenes ituaccesorio_prod_db1_data y ituaccesorio_prod_db2_data persistentes; nunca ejecutar down -v sobre este proyecto</datos>
     </etapa>
   </etapas>

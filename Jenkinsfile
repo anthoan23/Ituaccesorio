@@ -91,10 +91,13 @@ pipeline {
                 }
                 // -p ituaccesorio_prod: volúmenes separados del desarrollo, los datos persisten
                 sh 'docker compose -f docker-compose.prod.yml -p ituaccesorio_prod up -d --build'
-                // Health check: 60 s de gracia
+                // Health check: 60 s de tolerancia. El curl va dentro de un contenedor
+                // con --network host porque el sh corre en el contenedor de Jenkins,
+                // cuyo 127.0.0.1 NO es el del host (el prod web publica en el loopback
+                // del host para Nginx).
                 sh '''#!/bin/bash
                 for i in $(seq 1 30); do
-                  if curl -fsS -o /dev/null http://127.0.0.1:5010/login; then
+                  if docker run --rm --network host ${PY} python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5010/login', timeout=2)" >/dev/null 2>&1; then
                     echo "App arriba en 127.0.0.1:5010"; exit 0
                   fi
                   sleep 2
