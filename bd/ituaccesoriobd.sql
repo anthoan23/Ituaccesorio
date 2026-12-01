@@ -91,17 +91,6 @@ CREATE TABLE `Clase_producto` (
   PRIMARY KEY (`ID_Clase`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ----------------------------------------------------
--- Dumping data for `Clase_producto`
--- ----------------------------------------------------
-INSERT INTO `Clase_producto` (`ID_Clase`, `Nombre_Clase`) VALUES
-('1', 'Telefono'),
-('2', 'Pantalla'),
-('3', 'Tablet'),
-('4', 'Cargador'),
-('5', 'Funda'),
-('6', 'Audífonos'),
-('7', 'Repuesto');
 
 -- ----------------------------------------------------
 -- Table structure for `Cliente`
@@ -285,15 +274,6 @@ CREATE TABLE `Especialidad` (
   PRIMARY KEY (`ID_especialidad`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ----------------------------------------------------
--- Dumping data for `Especialidad`
--- ----------------------------------------------------
-INSERT INTO `Especialidad` (`ID_especialidad`, `Nombre_especialidad`, `Descripcion_especialidad`) VALUES
-('ESP0000001', 'Reparación iOS', 'Especialista en reparación de dispositivos Apple'),
-('ESP0000002', 'Reparación Android', 'Especialista en reparación de dispositivos Android'),
-('ESP0000003', 'Cambio de Pantalla', 'Especialista en cambio de pantallas'),
-('ESP0000004', 'Reparación Placa', 'Especialista en reparación de placas madre'),
-('ESP0000005', 'Software', 'Especialista en problemas de software');
 
 -- ----------------------------------------------------
 -- Table structure for `Existencias_productos`
@@ -418,17 +398,6 @@ CREATE TABLE `Marca_producto` (
   PRIMARY KEY (`ID_marca`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ----------------------------------------------------
--- Dumping data for `Marca_producto`
--- ----------------------------------------------------
-INSERT INTO `Marca_producto` (`ID_marca`, `Nombre_marca`) VALUES
-('1', 'Apple'),
-('2', 'Tecno'),
-('3', 'Samsung'),
-('4', 'Xiaomi'),
-('5', 'Motorola'),
-('6', 'Huawei'),
-('7', 'LG');
 
 -- ----------------------------------------------------
 -- Table structure for `Metodo_pago`
