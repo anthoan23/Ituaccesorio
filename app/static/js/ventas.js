@@ -235,11 +235,16 @@
           Number.isFinite(stockNum) && stockNum > 0 && stockNum <= 5
             ? '<div class="producto-stock producto-stock--low">Pocas unidades disponibles</div>'
             : "";
+        const esOferta = String(p.estado || "").toLowerCase() === "oferta";
+        const insigniaOferta = esOferta
+          ? '<span class="producto-badge-oferta">Oferta</span>'
+          : "";
 
         return `
                 <div class="producto-card">
                     <div class="producto-imagen">
                         <img src="${escapeHtml(imagenSrc)}" alt="${escapeHtml(p.nombre)}" loading="lazy" decoding="async" data-fallback="${URL_IMAGEN_FALLBACK}">
+                        ${insigniaOferta}
                     </div>
                     <div class="producto-nombre">${escapeHtml(p.nombre)}</div>
                     <div class="producto-marca">${escapeHtml(p.marca)}</div>

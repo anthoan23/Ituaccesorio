@@ -53,6 +53,14 @@
     "'": '&#39;',
   }[char]));
 
+  const ICONO_EDITAR_ESTADO = (window.Iconos && window.Iconos.lapiz) || '';
+
+  const ESTADO_META = {
+    activo: { label: 'Activo', cls: 'badge--estado-activo' },
+    inactivo: { label: 'Inactivo', cls: 'badge--estado-inactivo' },
+    oferta: { label: 'Oferta', cls: 'badge--estado-oferta' },
+  };
+
   const computeStatus = (existencia) => {
     const qty = Number(existencia);
     if (!Number.isFinite(qty)) {
@@ -75,7 +83,7 @@
 
     if (!Array.isArray(rows) || rows.length === 0) {
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="7" class="table__empty">No hay datos de inventario.</td>';
+      tr.innerHTML = '<td colspan="8" class="table__empty">No hay datos de inventario.</td>';
       tbody.appendChild(tr);
       return;
     }
@@ -88,6 +96,9 @@
       const modelo = normalizeText(item?.N_modelo);
       const existencia = item?.Existencia;
       const costo = item?.Costo_venta;
+      const idInventario = String(item?.id_inventario ?? '');
+      const estadoProducto = String(item?.Estado_existencia || 'activo').toLowerCase();
+      const metaEstado = ESTADO_META[estadoProducto] || ESTADO_META.activo;
 
       const status = computeStatus(existencia);
       const imageCell = foto !== '-' ? `<img class="inventory-thumb" src="${escapeHtml(foto)}" alt="${escapeHtml(modelo)}">` : '<span class="inventory-thumb inventory-thumb--empty">Sin foto</span>';
@@ -99,7 +110,21 @@
         <td>${escapeHtml(modelo)}</td>
         <td><span class="badge ${status.badgeClass}">${escapeHtml(normalizeText(existencia))}</span></td>
         <td>${formatMoney(costo)}</td>
-        <td><span class="status ${status.statusClass}">${escapeHtml(status.label)}</span></td>
+        <td><span class="badge ${metaEstado.cls}">${escapeHtml(metaEstado.label)}</span></td>
+        <td class="table__actions">
+          <div class="row-actions" aria-label="Acciones del producto">
+            <button class="icon-action icon-action--edit" type="button"
+                    aria-label="Editar estado y precio de ${escapeHtml(modelo)}"
+                    title="Editar estado y precio"
+                    data-action="cambiar-estado"
+                    data-id="${escapeHtml(idInventario)}"
+                    data-estado="${escapeHtml(estadoProducto)}"
+                    data-precio="${escapeHtml(costo === null || costo === undefined ? '' : String(costo))}"
+                    data-nombre="${escapeHtml(modelo)}">
+              ${ICONO_EDITAR_ESTADO}
+            </button>
+          </div>
+        </td>
       `;
       frag.appendChild(tr);
     }
@@ -230,8 +255,67 @@
     if (initial) activate(initial);
   };
 
+  const initEstadoModal = () => {
+    const tbody = document.getElementById('inventario-tbody');
+    const formEstado = document.getElementById('form-estado');
+    const inputId = document.getElementById('estado-id-inventario');
+    const selectEstado = document.getElementById('estado-seleccion');
+    const inputPrecio = document.getElementById('estado-precio');
+    const nombreProducto = document.getElementById('estado-producto-nombre');
+
+    if (!tbody || !formEstado || !inputId || !selectEstado || !inputPrecio) return;
+
+    // Abrir el modal desde el botón de cada fila
+    tbody.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-action="cambiar-estado"]');
+      if (!btn) return;
+      event.preventDefault();
+
+      inputId.value = btn.dataset.id || '';
+      if (nombreProducto) nombreProducto.textContent = btn.dataset.nombre || '—';
+      selectEstado.value = ESTADO_META[btn.dataset.estado] ? btn.dataset.estado : 'activo';
+      inputPrecio.value = btn.dataset.precio || '';
+
+      if (window.UiModal) window.UiModal.openById('modal-estado');
+    });
+
+    // Guardar el cambio de estado y precio
+    formEstado.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const idInventario = String(inputId.value || '').trim();
+      const estado = String(selectEstado.value || '').trim().toLowerCase();
+      const precioVenta = String(inputPrecio.value || '').trim();
+      if (!idInventario || precioVenta === '') return;
+
+      const btnGuardar = document.getElementById('btn-guardar-estado');
+      if (btnGuardar) btnGuardar.disabled = true;
+
+      try {
+        await fetchJson('/api/inventario', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id_inventario: idInventario,
+            estado,
+            precio_venta: precioVenta,
+          }),
+        });
+
+        if (window.UiModal) window.UiModal.closeById('modal-estado');
+        await loadInventario();
+      } catch (err) {
+        // El modal de error lo muestra feedback-modal.js automáticamente
+        console.error('Error cambiando estado/precio:', err);
+      } finally {
+        if (btnGuardar) btnGuardar.disabled = false;
+      }
+    });
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     initChips();
+    initEstadoModal();
     loadInventario();
   });
 

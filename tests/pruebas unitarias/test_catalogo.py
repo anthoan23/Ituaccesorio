@@ -42,6 +42,7 @@ class TestListarProductosCatalogo:
         assert resultado == filas
         assert "FROM Existencias_productos" in ultima_sentencia(cursor)
         assert "e.Existencia > 0" in ultima_sentencia(cursor)
+        assert "e.estado_existencia <> 'inactivo'" in ultima_sentencia(cursor)
         assert cursor.execute.call_args.args[1] == ()
         db.cursor.assert_called_once_with(dictionary=True)
 

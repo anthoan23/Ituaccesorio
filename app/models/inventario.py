@@ -1,6 +1,15 @@
 from __future__ import annotations
 from decimal import Decimal
 from app.models.database import conectar
+from app.models.bitacora import Bitacora
+from app.utils.validators import (
+    normalizar_numero_decimal,
+    validar_decimal,
+    validar_texto,
+)
+
+# Estados válidos para estado_existencia en Existencias_productos
+ESTADOS_EXISTENCIA = ("activo", "inactivo", "oferta")
 
 
 class Inventario:
@@ -33,6 +42,7 @@ class Inventario:
                     e.ID_producto AS id_producto,
                     e.Existencia AS existencia,
                     e.Costo_venta AS costo_venta,
+                    e.estado_existencia AS estado_existencia,
                     p.Nombre_producto AS nombre_producto,
                     ma.Nombre_marca AS nombre_marca,
                     cl.Nombre_Clase AS nombre_clase,
@@ -71,6 +81,7 @@ class Inventario:
                     e.ID_producto AS id_producto,
                     e.Existencia AS existencia,
                     e.Costo_venta AS costo_venta,
+                    e.estado_existencia AS estado_existencia,
                     p.Nombre_producto AS nombre_producto,
                     ma.Nombre_marca AS nombre_marca,
                     cl.Nombre_Clase AS nombre_clase,
@@ -112,6 +123,7 @@ class Inventario:
                     e.ID_producto AS id_producto,
                     e.Existencia AS existencia,
                     e.Costo_venta AS costo_venta,
+                    e.estado_existencia AS estado_existencia,
                     p.Nombre_producto AS nombre_producto,
                     ma.Nombre_marca AS nombre_marca,
                     cl.Nombre_Clase AS nombre_clase,
@@ -149,6 +161,7 @@ class Inventario:
                     e.ID_producto AS id_producto,
                     e.Existencia AS existencia,
                     e.Costo_venta AS costo_venta,
+                    e.estado_existencia AS estado_existencia,
                     p.Nombre_producto AS nombre_producto,
                     ma.Nombre_marca AS nombre_marca,
                     cl.Nombre_Clase AS nombre_clase,
@@ -193,6 +206,136 @@ class Inventario:
             """, (cantidad, self.id_inventario))
             db.commit()
             return cursor.rowcount > 0
+        except Exception as e:
+            if db:
+                db.rollback()
+            raise e
+        finally:
+            if cursor:
+                cursor.close()
+            if db:
+                db.close()
+
+    def cambiar_estado(self, estado) -> bool:
+
+        if not self.id_inventario:
+            raise ValueError("ID del inventario es requerido")
+
+        error = validar_texto(estado, 3, 10, "Estado", permitir_espacios=False)
+        if error:
+            raise ValueError(error)
+
+        estado_limpio = str(estado).strip().lower()
+        if estado_limpio not in ESTADOS_EXISTENCIA:
+            raise ValueError(
+                "Estado inválido. Debe ser: " + ", ".join(ESTADOS_EXISTENCIA)
+            )
+
+        db = self._conexion()
+        if not db:
+            raise RuntimeError("No se pudo conectar a la base de datos.")
+
+        cursor = None
+        try:
+            cursor = db.cursor()
+
+            # Verificar que la existencia exista: un UPDATE al mismo valor
+            # reporta rowcount 0 y no significa "no encontrada".
+            cursor.execute(
+                "SELECT 1 FROM Existencias_productos "
+                "WHERE ID_inventario = %s LIMIT 1",
+                (self.id_inventario,),
+            )
+            if cursor.fetchone() is None:
+                return False
+
+            cursor.execute(
+                "UPDATE Existencias_productos "
+                "SET estado_existencia = %s "
+                "WHERE ID_inventario = %s",
+                (estado_limpio, self.id_inventario),
+            )
+            db.commit()
+            cambiado = cursor.rowcount > 0
+
+            if cambiado and self.usuario_id:
+                bitacora = Bitacora(
+                    accion="Cambiar estado producto",
+                    descripcion=(
+                        f"Estado de existencia {self.id_inventario} "
+                        f"cambiado a '{estado_limpio}'"
+                    ),
+                    usuario_id=self.usuario_id,
+                    modulo_nombre="Inventario",
+                )
+                bitacora.registrar()
+
+            return True
+        except Exception as e:
+            if db:
+                db.rollback()
+            raise e
+        finally:
+            if cursor:
+                cursor.close()
+            if db:
+                db.close()
+
+    def actualizar_precio(self, precio) -> bool:
+
+        if not self.id_inventario:
+            raise ValueError("ID del inventario es requerido")
+
+        error = validar_decimal(
+            precio, "Precio de venta", max_decimales=2, min_valor=0.01,
+            max_valor=99999.99,
+        )
+        if error:
+            raise ValueError(error)
+
+        numero = normalizar_numero_decimal(precio)
+        precio_limpio = float(numero)
+
+        db = self._conexion()
+        if not db:
+            raise RuntimeError("No se pudo conectar a la base de datos.")
+
+        cursor = None
+        try:
+            cursor = db.cursor()
+
+            # Verificar que la existencia exista: un UPDATE al mismo valor
+            # reporta rowcount 0 y no significa "no encontrada".
+            cursor.execute(
+                "SELECT 1 FROM Existencias_productos "
+                "WHERE ID_inventario = %s LIMIT 1",
+                (self.id_inventario,),
+            )
+            if cursor.fetchone() is None:
+                return False
+
+            cursor.execute(
+                "UPDATE Existencias_productos "
+                "SET Costo_venta = %s "
+                "WHERE ID_inventario = %s",
+                (precio_limpio, self.id_inventario),
+            )
+            db.commit()
+            cambiado = cursor.rowcount > 0
+
+            if cambiado and self.usuario_id:
+                bitacora = Bitacora(
+                    accion="Actualizar precio producto",
+                    descripcion=(
+                        f"Precio de venta de existencia {self.id_inventario} "
+                        f"actualizado a {precio_limpio:.2f}"
+                    ),
+                    usuario_id=self.usuario_id,
+                    modulo_nombre="Inventario",
+                )
+                bitacora.registrar()
+
+            return True
         except Exception as e:
             if db:
                 db.rollback()

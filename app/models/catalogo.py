@@ -28,7 +28,7 @@ class CatalogoModel:
         
         cursor = db.cursor(dictionary=True)
         try:
-            where = ["e.Existencia > 0"]
+            where = ["e.Existencia > 0", "e.estado_existencia <> 'inactivo'"]
             params = []
             
             if self.clase_id:
@@ -62,6 +62,7 @@ class CatalogoModel:
                     COALESCE(cl.Nombre_Clase, '') AS clase,
                     e.Costo_venta AS precio_usd,
                     e.Existencia AS stock,
+                    e.estado_existencia AS estado,
                     COALESCE((
                         SELECT fi.Foto_inventario
                         FROM Fotos_inventario fi
@@ -203,6 +204,7 @@ class CatalogoModel:
                 JOIN Producto p ON e.ID_producto = p.ID_producto
                 LEFT JOIN Marca_producto ma ON p.ID_marca = ma.ID_marca
                 LEFT JOIN Detalle_venta dv ON dv.ID_inventario = e.ID_inventario
+                WHERE e.estado_existencia <> 'inactivo'
                 GROUP BY e.ID_inventario, p.Nombre_producto, ma.Nombre_marca, e.Costo_venta
                 ORDER BY veces_vendido DESC
                 LIMIT %s

@@ -77,6 +77,14 @@ def _existencia_de(id_inventario):
     return None
 
 
+def _estado_de(id_inventario):
+    """Devuelve estado_existencia de una fila del inventario, o None si no existe."""
+    for item in Inventario().listar_inventario():
+        if item["id_inventario"] == id_inventario:
+            return item.get("estado_existencia")
+    return None
+
+
 def limpiar_datos_temporales():
     """Elimina los registros temporales (de esta corrida o de una previa abortada)."""
     # 1. Existencia temporal (por si quedó de una corrida abortada).
@@ -129,6 +137,79 @@ def test_aumentar_stock():
             is True
         )
         assert _existencia_de(ID_INVENTARIO_TEMPORAL) == EXISTENCIA_INICIAL + AUMENTO
+    finally:
+        limpiar_datos_temporales()
+
+
+def test_cambiar_estado_existencia():
+    limpiar_datos_temporales()
+    try:
+        _, _, id_producto = _crear_producto_temporal()
+        _crear_existencia(id_producto, ID_INVENTARIO_TEMPORAL, EXISTENCIA_INICIAL)
+
+        # El DEFAULT del esquema deja la fila nueva como activa.
+        assert _estado_de(ID_INVENTARIO_TEMPORAL) == "activo"
+
+        modelo = Inventario(
+            id_inventario=ID_INVENTARIO_TEMPORAL, usuario_id="SYSTEM"
+        )
+
+        # Recorrido por los tres estados válidos.
+        for estado in ("inactivo", "oferta", "activo"):
+            assert modelo.cambiar_estado(estado) is True
+            assert _estado_de(ID_INVENTARIO_TEMPORAL) == estado
+
+        # Estado fuera del catálogo permitido: rechazado sin tocar la BD.
+        try:
+            modelo.cambiar_estado("vendido")
+            raised = False
+        except ValueError:
+            raised = True
+        assert raised
+        assert _estado_de(ID_INVENTARIO_TEMPORAL) == "activo"
+
+        # Fila inexistente: False (y el UPDATE no debe lanzar error).
+        assert (
+            Inventario(id_inventario="INV_NO_EXISTE").cambiar_estado("inactivo")
+            is False
+        )
+    finally:
+        limpiar_datos_temporales()
+
+
+def test_actualizar_precio_existencia():
+    limpiar_datos_temporales()
+    try:
+        _, _, id_producto = _crear_producto_temporal()
+        # La existencia temporal nace con costo_venta=10.00.
+        _crear_existencia(id_producto, ID_INVENTARIO_TEMPORAL, EXISTENCIA_INICIAL)
+
+        modelo = Inventario(
+            id_inventario=ID_INVENTARIO_TEMPORAL, usuario_id="SYSTEM"
+        )
+
+        assert modelo.actualizar_precio(19.999) is True
+        for item in Inventario().listar_inventario():
+            if item["id_inventario"] == ID_INVENTARIO_TEMPORAL:
+                assert item["costo_venta"] == 20.0
+                break
+        else:
+            assert False, "La existencia temporal no está en el listado"
+
+        # Precio inválido: rechazado y sin tocar la BD.
+        try:
+            modelo.actualizar_precio(-1)
+            raised = False
+        except ValueError:
+            raised = True
+        assert raised
+        assert _existencia_de(ID_INVENTARIO_TEMPORAL) == EXISTENCIA_INICIAL
+
+        # Fila inexistente: False.
+        assert (
+            Inventario(id_inventario="INV_NO_EXISTE").actualizar_precio(5.0)
+            is False
+        )
     finally:
         limpiar_datos_temporales()
 

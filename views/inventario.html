@@ -93,11 +93,12 @@
               <th>Existencia</th>
               <th>Costo venta</th>
               <th>Estado</th>
+              <th class="table__actions">Acciones</th>
             </tr>
           </thead>
           <tbody id="inventario-tbody">
             <tr>
-              <td colspan="7" class="table__loading">Cargando inventario…</td>
+              <td colspan="8" class="table__loading">Cargando inventario…</td>
             </tr>
           </tbody>
         </table>
@@ -182,10 +183,53 @@
       </div>
     </div>
   {% endcall %}
+  <!-- Modal de Cambio de Estado y Precio (usando el sistema unificado) -->
+  {% call modal('modal-estado', 'Editar estado y precio del producto') %}
+    <form id="form-estado" class="ui-form" autocomplete="off">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" id="estado-id-inventario" name="id_inventario" value="">
+
+      <div class="estado-producto-resumen">
+        <span class="estado-producto-resumen__label">Producto</span>
+        <strong id="estado-producto-nombre" class="estado-producto-resumen__nombre">—</strong>
+      </div>
+
+      <label class="field field--mt">
+        <span>Estado <span class="required-indicator">*</span></span>
+        <div class="select-wrapper">
+          <select id="estado-seleccion" name="estado" aria-label="Estado del producto" required>
+            <option value="activo">Activo</option>
+            <option value="inactivo">Inactivo</option>
+            <option value="oferta">Oferta</option>
+          </select>
+        </div>
+        <small class="field-hint">Inactivo oculta el producto del catálogo; Oferta lo marca en promoción.</small>
+      </label>
+
+      <label class="field field--mt">
+        <span>Precio de venta (USD) <span class="required-indicator">*</span></span>
+        <input type="number"
+               id="estado-precio"
+               name="precio_venta"
+               min="0.01"
+               max="99999.99"
+               step="0.01"
+               placeholder="Ej: 12.50"
+               aria-label="Precio de venta en dólares"
+               required>
+        <small class="field-hint">Precio en dólares, hasta 2 decimales (máx. 99999.99).</small>
+      </label>
+
+      <div class="ui-form__actions ui-form__actions--mt-md">
+        <button id="btn-guardar-estado" class="ui-btn ui-btn--primary" type="submit">Guardar cambios</button>
+        <button class="ui-btn ui-btn--ghost" type="button" data-close-modal>Cancelar</button>
+      </div>
+    </form>
+  {% endcall %}
 
 </main>
 {% endblock %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='js/inventario.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/inventario.js') }}?v=20261201-6" defer></script>
 {% endblock %}

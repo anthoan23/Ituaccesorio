@@ -406,3 +406,66 @@
 .reporte-foto-empty {
     color: #999;
 }
+
+/* ============================================
+   ESTADO PRODUCTO (activo / inactivo / oferta)
+   ============================================ */
+.badge--estado-activo {
+    background: rgba(52, 199, 89, 0.15);
+    color: #34c759;
+    border: 1px solid rgba(52, 199, 89, 0.25);
+}
+
+.badge--estado-inactivo {
+    background: rgba(255, 59, 48, 0.15);
+    color: #ff3b30;
+    border: 1px solid rgba(255, 59, 48, 0.25);
+}
+
+.badge--estado-oferta {
+    background: rgba(255, 149, 0, 0.16);
+    color: #ff9500;
+    border: 1px solid rgba(255, 149, 0, 0.3);
+}
+
+[data-theme="light"] .badge--estado-activo {
+    background: rgba(52, 199, 89, 0.12);
+    color: #1d8a3a;
+    border-color: rgba(52, 199, 89, 0.3);
+}
+
+[data-theme="light"] .badge--estado-inactivo {
+    background: rgba(255, 59, 48, 0.12);
+    color: #c5221a;
+    border-color: rgba(255, 59, 48, 0.3);
+}
+
+[data-theme="light"] .badge--estado-oferta {
+    background: rgba(255, 149, 0, 0.14);
+    color: #b26500;
+    border-color: rgba(255, 149, 0, 0.35);
+}
+
+/* Resumen del producto dentro del modal de estado */
+.estado-producto-resumen {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm, 8px);
+    background: var(--glass-bg, rgba(255, 255, 255, 0.06));
+    border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.12));
+}
+
+.estado-producto-resumen__label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+}
+
+.estado-producto-resumen__nombre {
+    font-size: 1rem;
+    font-weight: 800;
+}

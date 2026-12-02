@@ -1141,6 +1141,22 @@ textarea:focus {
 	font-weight: 800;
 }
 
+.producto-badge-oferta {
+	position: absolute;
+	top: 0.5rem;
+	left: 0.5rem;
+	z-index: 1;
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: #fff;
+	background: #ff9500;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
 .btn-agregar {
 	width: 100%;
 	margin-top: 0.75rem;

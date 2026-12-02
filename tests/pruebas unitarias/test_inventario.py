@@ -398,6 +398,348 @@ class TestAumentarStock:
         cierra_recursos(db, cursor)
 
 
+class TestCambiarEstado:
+    ESTADOS_VALIDOS = ("activo", "inactivo", "oferta")
+
+    @pytest.mark.parametrize("estado", ESTADOS_VALIDOS)
+    def test_cambia_correctamente(self, conexion_falsa, estado):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).cambiar_estado(estado)
+
+        assert resultado is True
+        llamada_select, llamada_update = cursor.execute.call_args_list[:2]
+        assert "SELECT 1 FROM Existencias_productos" in str(llamada_select.args[0])
+        assert "UPDATE Existencias_productos" in str(llamada_update.args[0])
+        assert "estado_existencia = %s" in str(llamada_update.args[0])
+        assert llamada_update.args[1] == (estado, ID_INVENTARIO)
+        db.commit.assert_called_once()
+        db.rollback.assert_not_called()
+        cierra_recursos(db, cursor)
+
+    @pytest.mark.parametrize("estado", ESTADOS_VALIDOS)
+    def test_con_usuario_registra_bitacora(self, conexion_falsa, estado):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id="U1"
+        ).cambiar_estado(estado)
+
+        assert resultado is True
+        sentencias = [str(llamada.args[0]) for llamada in cursor.execute.call_args_list]
+        assert any("INSERT INTO bitacora" in s for s in sentencias)
+        db.commit.assert_called()
+
+    def test_sin_cambio_de_valor_es_exitoso(self, conexion_falsa):
+        """rowcount 0 por actualizar al mismo valor no debe fallar."""
+        db, cursor = conexion_falsa
+        cursor.rowcount = 0
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).cambiar_estado("inactivo")
+
+        assert resultado is True
+        db.commit.assert_called_once()
+
+    def test_no_existe_devuelve_false(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.fetchone.return_value = None
+
+        resultado = Inventario(
+            id_inventario="INEXISTENTE", usuario_id=None
+        ).cambiar_estado("inactivo")
+
+        assert resultado is False
+        sentencias = [str(llamada.args[0]) for llamada in cursor.execute.call_args_list]
+        assert not any("UPDATE" in s for s in sentencias)
+        db.commit.assert_not_called()
+
+    def test_estado_invalido_lanza_value_error(self, conexion_falsa):
+        """Cumple el formato (letras) pero no está en la lista blanca."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="Estado inválido"):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado("vendido")
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "estado",
+        [
+            pytest.param("", id="vacio"),
+            pytest.param(None, id="none"),
+        ],
+    )
+    def test_estado_vacio_lanza_value_error(self, conexion_falsa, estado):
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="no puede estar vacío"):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado(estado)
+
+        cursor.execute.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "estado",
+        [
+            pytest.param(3, id="numero"),
+            pytest.param(["activo"], id="lista"),
+        ],
+    )
+    def test_estado_debe_ser_texto(self, conexion_falsa, estado):
+        """validar_texto convierte a str y rechaza lo que no sean letras."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="El campo Estado"):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado(estado)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    def test_estado_booleano_se_rechaza_por_lista_blanca(self, conexion_falsa):
+        """str(True)='True' son letras válidas; lo rechaza la lista blanca."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="Estado inválido"):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado(True)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "id_inventario",
+        [
+            pytest.param("", id="vacio"),
+            pytest.param(None, id="none"),
+        ],
+    )
+    def test_id_requerido(self, conexion_falsa, id_inventario):
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="ID del inventario es requerido"):
+            Inventario(id_inventario=id_inventario).cambiar_estado("activo")
+
+        cursor.execute.assert_not_called()
+
+    def test_normaliza_mayusculas_y_espacios(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).cambiar_estado("  OFERTA  ")
+
+        assert resultado is True
+        _, llamada_update = cursor.execute.call_args_list[:2]
+        assert llamada_update.args[1] == ("oferta", ID_INVENTARIO)
+
+    def test_conexion_caida(self, conexion_caída):
+        with pytest.raises(
+            RuntimeError, match="No se pudo conectar a la base de datos."
+        ):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado("activo")
+
+    def test_error_de_bd_hace_rollback_y_propaga(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.execute.side_effect = Exception("fallo simulado")
+
+        with pytest.raises(Exception, match="fallo simulado"):
+            Inventario(id_inventario=ID_INVENTARIO).cambiar_estado("activo")
+
+        db.rollback.assert_called_once()
+        db.commit.assert_not_called()
+        cierra_recursos(db, cursor)
+
+
+class TestActualizarPrecio:
+
+    def test_actualiza_correctamente(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).actualizar_precio("12.5")
+
+        assert resultado is True
+        llamada_select, llamada_update = cursor.execute.call_args_list[:2]
+        assert "SELECT 1 FROM Existencias_productos" in str(llamada_select.args[0])
+        assert "UPDATE Existencias_productos" in str(llamada_update.args[0])
+        assert "Costo_venta = %s" in str(llamada_update.args[0])
+        assert llamada_update.args[1] == (12.5, ID_INVENTARIO)
+        db.commit.assert_called_once()
+        db.rollback.assert_not_called()
+        cierra_recursos(db, cursor)
+
+    def test_rechaza_mas_de_dos_decimales(self, conexion_falsa):
+        """Ya no se redondea en silencio: validar_decimal lo rechaza."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="no puede tener más de 2 decimales"):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(10.999)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    def test_acepta_texto_con_coma_decimal(self, conexion_falsa):
+        """normalizar_numero_decimal admite coma como separador ("12,5")."""
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).actualizar_precio("12,5")
+
+        assert resultado is True
+        _, llamada_update = cursor.execute.call_args_list[:2]
+        assert llamada_update.args[1] == (12.5, ID_INVENTARIO)
+
+    def test_con_usuario_registra_bitacora(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 1
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id="U1"
+        ).actualizar_precio(8.25)
+
+        assert resultado is True
+        sentencias = [str(llamada.args[0]) for llamada in cursor.execute.call_args_list]
+        assert any("INSERT INTO bitacora" in s for s in sentencias)
+        db.commit.assert_called()
+
+    def test_mismo_precio_es_exitoso(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.rowcount = 0
+
+        resultado = Inventario(
+            id_inventario=ID_INVENTARIO, usuario_id=None
+        ).actualizar_precio(5.0)
+
+        assert resultado is True
+        db.commit.assert_called_once()
+
+    def test_no_existe_devuelve_false(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.fetchone.return_value = None
+
+        resultado = Inventario(
+            id_inventario="INEXISTENTE", usuario_id=None
+        ).actualizar_precio(5.0)
+
+        assert resultado is False
+        sentencias = [str(llamada.args[0]) for llamada in cursor.execute.call_args_list]
+        assert not any("UPDATE" in s for s in sentencias)
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "precio",
+        [
+            pytest.param("", id="vacio"),
+            pytest.param(None, id="none"),
+            pytest.param("   ", id="solo-espacios"),
+        ],
+    )
+    def test_precio_vacio_lanza_value_error(self, conexion_falsa, precio):
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="no puede estar vacío"):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(precio)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "precio",
+        [
+            pytest.param("abc", id="texto"),
+            pytest.param([5], id="lista"),
+            pytest.param({"precio": 5}, id="dict"),
+            pytest.param(True, id="booleano-true"),
+            pytest.param(False, id="booleano-false"),
+            pytest.param(float("nan"), id="nan"),
+            pytest.param(float("inf"), id="infinito"),
+            pytest.param(float("-inf"), id="infinito-negativo"),
+        ],
+    )
+    def test_precio_invalido_lanza_value_error(self, conexion_falsa, precio):
+        """validar_decimal rechaza no-numéricos, booleanos, NaN e inf."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(
+            ValueError,
+            match="debe ser un número decimal válido",
+        ):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(precio)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "precio",
+        [
+            pytest.param(0, id="cero"),
+            pytest.param(-0.01, id="negativo"),
+            pytest.param("-5", id="negativo-texto"),
+            pytest.param("0.00", id="cero-texto"),
+        ],
+    )
+    def test_precio_debe_ser_positivo(self, conexion_falsa, precio):
+        """min 0.01: cero y negativos se rechazan con el mensaje del validador."""
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="debe ser mayor o igual a 0.01"):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(precio)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    def test_precio_fuera_de_rango_lanza_value_error(self, conexion_falsa):
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="debe ser menor o igual a 99999.99"):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(100000)
+
+        cursor.execute.assert_not_called()
+        db.commit.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "id_inventario",
+        [
+            pytest.param("", id="vacio"),
+            pytest.param(None, id="none"),
+        ],
+    )
+    def test_id_requerido(self, conexion_falsa, id_inventario):
+        db, cursor = conexion_falsa
+
+        with pytest.raises(ValueError, match="ID del inventario es requerido"):
+            Inventario(id_inventario=id_inventario).actualizar_precio(5.0)
+
+        cursor.execute.assert_not_called()
+
+    def test_conexion_caida(self, conexion_caída):
+        with pytest.raises(
+            RuntimeError, match="No se pudo conectar a la base de datos."
+        ):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(5.0)
+
+    def test_error_de_bd_hace_rollback_y_propaga(self, conexion_falsa):
+        db, cursor = conexion_falsa
+        cursor.execute.side_effect = Exception("fallo simulado")
+
+        with pytest.raises(Exception, match="fallo simulado"):
+            Inventario(id_inventario=ID_INVENTARIO).actualizar_precio(5.0)
+
+        db.rollback.assert_called_once()
+        db.commit.assert_not_called()
+        cierra_recursos(db, cursor)
+
+
 class TestListarInventarioTaller:
 
     def test_con_datos_existentes(self, conexion_falsa):

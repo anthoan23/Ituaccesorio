@@ -284,6 +284,7 @@ CREATE TABLE `Existencias_productos` (
   `ID_producto` varchar(10) DEFAULT NULL,
   `Existencia` int DEFAULT NULL,
   `Costo_venta` decimal(10,2) DEFAULT NULL,
+  `estado_existencia` ENUM('activo','inactivo','oferta') NOT NULL DEFAULT 'activo',
   `ID_categoria` int DEFAULT NULL,
   PRIMARY KEY (`ID_inventario`),
   KEY `ID_producto` (`ID_producto`),
