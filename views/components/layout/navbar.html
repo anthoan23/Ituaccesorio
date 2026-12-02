@@ -160,6 +160,18 @@
                     <span class="drawer__link-text">Entregas</span>
                 </a>
 
+                <a class="drawer__link {% if active_page == 'entregas' %}is-active{% endif %}" href="{{ url_for('entregas.pagina_entregas') }}">
+                    <span class="drawer__link-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="5" cy="18" r="3"/>
+                            <circle cx="19" cy="18" r="3"/>
+                            <path d="M5 18l3-7h5l4 7h2M8 11l2-3h4l2 3M12 11l-2 7m4-5h3l2-3"/>
+                            <path d="M9 15h5l2 3H8"/>
+                        </svg>
+                    </span>
+                    <span class="drawer__link-text">Delivery</span>
+                </a>
+
                 {# 10. Trade-in clientes #}
                 <a class="drawer__link {% if active_page == 'tradein' %}is-active{% endif %}" href="{{ url_for('tradein.pagina_tradein') }}">
                     <span class="drawer__link-icon">
@@ -431,8 +443,10 @@
                 <a class="drawer__link {% if active_page == 'entregas' %}is-active{% endif %}" href="{{ url_for('entregas.pagina_entregas') }}">
                     <span class="drawer__link-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 3h18v18H3z"/>
-                            <path d="M7 8h10M7 12h10M7 16h6"/>
+                            <circle cx="5" cy="18" r="3"/>
+                            <circle cx="19" cy="18" r="3"/>
+                            <path d="M5 18l3-7h5l4 7h2M8 11l2-3h4l2 3M12 11l-2 7m4-5h3l2-3"/>
+                            <path d="M9 15h5l2 3H8"/>
                         </svg>
                     </span>
                     <span class="drawer__link-text">Delivery</span>
