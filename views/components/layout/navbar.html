@@ -426,6 +426,19 @@
                 </a>
                 {% endif %}
 
+                {# Delivery #}
+                {% if tiene_permisos and g.user.permisos.get('Entregas', {}).get('consultar', false) %}
+                <a class="drawer__link {% if active_page == 'entregas' %}is-active{% endif %}" href="{{ url_for('entregas.pagina_entregas') }}">
+                    <span class="drawer__link-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 3h18v18H3z"/>
+                            <path d="M7 8h10M7 12h10M7 16h6"/>
+                        </svg>
+                    </span>
+                    <span class="drawer__link-text">Delivery</span>
+                </a>
+                {% endif %}
+
                 {# Trade-in #}
                 <a class="drawer__link {% if active_page == 'tradein' %}is-active{% endif %}" href="{{ url_for('tradein.pagina_tradein') }}">
                     <span class="drawer__link-icon">
