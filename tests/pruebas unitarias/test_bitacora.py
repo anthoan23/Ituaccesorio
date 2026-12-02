@@ -5,7 +5,7 @@ Los fixtures `conexion_falsa` y `conexion_caída` viven en
 tests/pruebas unitarias/conftest.py y los helpers en
 tests/pruebas unitarias/helpers.py.
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import mysql.connector
@@ -468,48 +468,47 @@ class TestListarRecientes:
 
 class TestListarActividadReciente:
 
-    # DESACTIVADO temporalmente: falla en CI (Jenkins corre en UTC) porque el
-    # test construye fecha_hora con el reloj local naive y el modelo la
-    # interpreta como hora -04:00; todo delta sale recortado en 4 horas.
-    # Fix pendiente: anclar la fecha a la zona -04:00 que devuelve la BD.
-    # @pytest.mark.parametrize(
-    #     "delta, esperado",
-    #     [
-    #         pytest.param(timedelta(seconds=30), "hace unos segundos", id="segundos"),
-    #         pytest.param(timedelta(seconds=90), "hace 1 minuto", id="un-minuto"),
-    #         pytest.param(
-    #             timedelta(minutes=2, seconds=30),
-    #             "hace 2 minutos",
-    #             id="varios-minutos",
-    #         ),
-    #         pytest.param(
-    #             timedelta(hours=1, minutes=30), "hace 1 hora", id="una-hora"
-    #         ),
-    #         pytest.param(
-    #             timedelta(hours=2, minutes=30), "hace 2 horas", id="varias-horas"
-    #         ),
-    #         pytest.param(
-    #             timedelta(days=1, hours=2), "hace 1 día", id="un-dia"
-    #         ),
-    #         pytest.param(timedelta(days=3), "hace 3 días", id="varios-dias"),
-    #     ],
-    # )
-    # def test_tiempo_relativo(self, conexion_falsa, delta, esperado):
-    #     db, cursor = conexion_falsa
-    #     cursor.fetchall.return_value = [
-    #         {
-    #             "id": 1,
-    #             "usuario_id": "SYSTEM",
-    #             "accion": ACCION,
-    #             "descripcion": DESCRIPCION,
-    #             "fecha_hora": datetime.now() - delta,
-    #             "modulo_nombre": MODULO_NOMBRE,
-    #         }
-    #     ]
-    #
-    #     resultado = Bitacora().listar_actividad_reciente()
-    #
-    #     assert resultado[0]["tiempo_relativo"] == esperado
+    @pytest.mark.parametrize(
+        "delta, esperado",
+        [
+            pytest.param(timedelta(seconds=30), "hace unos segundos", id="segundos"),
+            pytest.param(timedelta(seconds=90), "hace 1 minuto", id="un-minuto"),
+            pytest.param(
+                timedelta(minutes=2, seconds=30),
+                "hace 2 minutos",
+                id="varios-minutos",
+            ),
+            pytest.param(
+                timedelta(hours=1, minutes=30), "hace 1 hora", id="una-hora"
+            ),
+            pytest.param(
+                timedelta(hours=2, minutes=30), "hace 2 horas", id="varias-horas"
+            ),
+            pytest.param(
+                timedelta(days=1, hours=2), "hace 1 día", id="un-dia"
+            ),
+            pytest.param(timedelta(days=3), "hace 3 días", id="varios-dias"),
+        ],
+    )
+    def test_tiempo_relativo(self, conexion_falsa, delta, esperado):
+        db, cursor = conexion_falsa
+        # La fecha va anclada a la zona -04:00 que usa el modelo; con el
+        # reloj local naive el test fallaba en CI (Jenkins corre en UTC).
+        zona = timezone(timedelta(hours=-4))
+        cursor.fetchall.return_value = [
+            {
+                "id": 1,
+                "usuario_id": "SYSTEM",
+                "accion": ACCION,
+                "descripcion": DESCRIPCION,
+                "fecha_hora": datetime.now(tz=zona) - delta,
+                "modulo_nombre": MODULO_NOMBRE,
+            }
+        ]
+
+        resultado = Bitacora().listar_actividad_reciente()
+
+        assert resultado[0]["tiempo_relativo"] == esperado
 
     def test_fecha_como_texto_devuelve_recientemente(self, conexion_falsa):
         db, cursor = conexion_falsa

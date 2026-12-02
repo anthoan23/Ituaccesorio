@@ -188,21 +188,24 @@ def test_actualizar_precio_existencia():
             id_inventario=ID_INVENTARIO_TEMPORAL, usuario_id="SYSTEM"
         )
 
-        assert modelo.actualizar_precio(19.999) is True
+        # Precio válido (2 decimales): se refleja en la BD.
+        assert modelo.actualizar_precio(19.99) is True
         for item in Inventario().listar_inventario():
             if item["id_inventario"] == ID_INVENTARIO_TEMPORAL:
-                assert item["costo_venta"] == 20.0
+                assert item["costo_venta"] == 19.99
                 break
         else:
             assert False, "La existencia temporal no está en el listado"
 
-        # Precio inválido: rechazado y sin tocar la BD.
-        try:
-            modelo.actualizar_precio(-1)
-            raised = False
-        except ValueError:
-            raised = True
-        assert raised
+        # Precios inválidos: rechazados sin tocar la BD (negativo y con
+        # más de 2 decimales, que es lo que valida validar_decimal).
+        for precio_invalido in (-1, 19.999):
+            try:
+                modelo.actualizar_precio(precio_invalido)
+                raised = False
+            except ValueError:
+                raised = True
+            assert raised
         assert _existencia_de(ID_INVENTARIO_TEMPORAL) == EXISTENCIA_INICIAL
 
         # Fila inexistente: False.
